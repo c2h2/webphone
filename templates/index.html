@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebPhone - Voice & Text Chat</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <div class="logo">
+                    <i class="fas fa-phone"></i>
+                    <h1>WebPhone</h1>
+                </div>
+                <div class="user-info">
+                    <span class="username" id="username">Connecting...</span>
+                    <div class="connection-status" id="connectionStatus">
+                        <i class="fas fa-circle"></i>
+                        <span>Offline</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Users Panel -->
+            <aside class="users-panel">
+                <div class="panel-header">
+                    <h3><i class="fas fa-users"></i> Online Users</h3>
+                    <span class="users-count" id="usersCount">0/10</span>
+                </div>
+                <div class="users-list" id="usersList">
+                    <div class="no-users">No users online</div>
+                </div>
+            </aside>
+
+            <!-- Chat Area -->
+            <section class="chat-section">
+                <!-- Voice Controls -->
+                <div class="voice-controls">
+                    <button class="voice-btn" id="micBtn" title="Toggle Microphone">
+                        <i class="fas fa-microphone"></i>
+                    </button>
+                    <button class="voice-btn" id="speakerBtn" title="Toggle Speaker">
+                        <i class="fas fa-volume-up"></i>
+                    </button>
+                    <div class="voice-status" id="voiceStatus">
+                        <span>Voice chat ready</span>
+                    </div>
+                </div>
+
+                <!-- Messages Area -->
+                <div class="messages-container" id="messagesContainer">
+                    <div class="welcome-message">
+                        <i class="fas fa-comments"></i>
+                        <h3>Welcome to WebPhone!</h3>
+                        <p>Start chatting with voice or text messages</p>
+                    </div>
+                </div>
+
+                <!-- Message Input -->
+                <div class="message-input-container">
+                    <div class="input-group">
+                        <input 
+                            type="text" 
+                            id="messageInput" 
+                            placeholder="Type a message..." 
+                            maxlength="500"
+                            autocomplete="off"
+                        >
+                        <button id="sendBtn" class="send-btn">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                    <div class="input-info">
+                        <span class="char-count" id="charCount">0/500</span>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Audio Elements -->
+        <audio id="localAudio" muted></audio>
+        <audio id="remoteAudio" autoplay></audio>
+
+        <!-- Notification Area -->
+        <div class="notification-area" id="notificationArea"></div>
+
+        <!-- Loading Overlay -->
+        <div class="loading-overlay" id="loadingOverlay">
+            <div class="loading-spinner">
+                <i class="fas fa-spinner fa-spin"></i>
+                <p>Connecting to WebPhone...</p>
+            </div>
+        </div>
+
+        <!-- Error Modal -->
+        <div class="modal-overlay" id="errorModal" style="display: none;">
+            <div class="modal">
+                <div class="modal-header">
+                    <h3><i class="fas fa-exclamation-triangle"></i> Error</h3>
+                </div>
+                <div class="modal-body">
+                    <p id="errorMessage"></p>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-primary" onclick="closeErrorModal()">OK</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Permission Request Modal -->
+        <div class="modal-overlay" id="permissionModal" style="display: none;">
+            <div class="modal">
+                <div class="modal-header">
+                    <h3><i class="fas fa-microphone"></i> Microphone Permission</h3>
+                </div>
+                <div class="modal-body">
+                    <p>WebPhone needs access to your microphone for voice chat.</p>
+                    <p>Please allow microphone access when prompted by your browser.</p>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-primary" onclick="requestMicrophoneAccess()">Allow Access</button>
+                    <button class="btn btn-secondary" onclick="closePermissionModal()">Skip</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="{{ url_for('static', filename='js/webrtc.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+    
+    <script>
+        let app;
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            app = new WebPhoneApp();
+            app.initialize();
+        });
+        
+        class WebPhoneApp {
+            constructor() {
+                this.socket = null;
+                this.username = null;
+                this.isConnected = false;
+                this.webRTC = null;
+                this.chat = null;
+            }
+            
+            async initialize() {
+                try {
+                    this.showLoading(true);
+                    
+                    await this.joinChat();
+                    
+                    this.initializeSocket();
+                    this.webRTC = new WebRTCHandler(this.socket, this.username);
+                    this.chat = new ChatHandler(this.socket, this.username);
+                    
+                    this.setupEventListeners();
+                    
+                    this.showLoading(false);
+                    
+                } catch (error) {
+                    console.error('Failed to initialize app:', error);
+                    this.showError('Failed to connect to WebPhone. Please refresh the page.');
+                    this.showLoading(false);
+                }
+            }
+            
+            async joinChat() {
+                try {
+                    const response = await fetch('/api/join');
+                    const data = await response.json();
+                    
+                    if (data.error) {
+                        throw new Error(data.error);
+                    }
+                    
+                    this.username = data.username;
+                    document.getElementById('username').textContent = this.username;
+                    
+                } catch (error) {
+                    console.error('Failed to join chat:', error);
+                    throw error;
+                }
+            }
+            
+            initializeSocket() {
+                this.socket = io();
+                
+                this.socket.on('connect', () => {
+                    console.log('Connected to server');
+                    this.isConnected = true;
+                    this.updateConnectionStatus(true);
+                    this.socket.emit('join_room', { username: this.username });
+                });
+                
+                this.socket.on('disconnect', () => {
+                    console.log('Disconnected from server');
+                    this.isConnected = false;
+                    this.updateConnectionStatus(false);
+                });
+                
+                this.socket.on('error', (data) => {
+                    console.error('Socket error:', data);
+                    this.showError(data.message || 'Connection error occurred');
+                });
+            }
+            
+            setupEventListeners() {
+                const messageInput = document.getElementById('messageInput');
+                const sendBtn = document.getElementById('sendBtn');
+                
+                messageInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        this.sendMessage();
+                    }
+                });
+                
+                messageInput.addEventListener('input', () => {
+                    const charCount = messageInput.value.length;
+                    document.getElementById('charCount').textContent = `${charCount}/500`;
+                });
+                
+                sendBtn.addEventListener('click', () => {
+                    this.sendMessage();
+                });
+                
+                window.addEventListener('beforeunload', () => {
+                    if (this.socket && this.isConnected) {
+                        this.socket.emit('leave_room', { username: this.username });
+                    }
+                });
+            }
+            
+            sendMessage() {
+                const messageInput = document.getElementById('messageInput');
+                const message = messageInput.value.trim();
+                
+                if (message && this.chat) {
+                    this.chat.sendMessage(message);
+                    messageInput.value = '';
+                    document.getElementById('charCount').textContent = '0/500';
+                }
+            }
+            
+            updateConnectionStatus(connected) {
+                const status = document.getElementById('connectionStatus');
+                const icon = status.querySelector('i');
+                const text = status.querySelector('span');
+                
+                if (connected) {
+                    icon.className = 'fas fa-circle text-green';
+                    text.textContent = 'Online';
+                    status.className = 'connection-status online';
+                } else {
+                    icon.className = 'fas fa-circle text-red';
+                    text.textContent = 'Offline';
+                    status.className = 'connection-status offline';
+                }
+            }
+            
+            showLoading(show) {
+                const overlay = document.getElementById('loadingOverlay');
+                overlay.style.display = show ? 'flex' : 'none';
+            }
+            
+            showError(message) {
+                document.getElementById('errorMessage').textContent = message;
+                document.getElementById('errorModal').style.display = 'flex';
+            }
+            
+            showNotification(message, type = 'info') {
+                const notification = document.createElement('div');
+                notification.className = `notification ${type}`;
+                notification.innerHTML = `
+                    <i class="fas ${type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'}"></i>
+                    <span>${message}</span>
+                `;
+                
+                const area = document.getElementById('notificationArea');
+                area.appendChild(notification);
+                
+                setTimeout(() => {
+                    notification.remove();
+                }, 5000);
+            }
+        }
+        
+        function closeErrorModal() {
+            document.getElementById('errorModal').style.display = 'none';
+        }
+        
+        function closePermissionModal() {
+            document.getElementById('permissionModal').style.display = 'none';
+        }
+        
+        function requestMicrophoneAccess() {
+            closePermissionModal();
+            if (app && app.webRTC) {
+                app.webRTC.requestMicrophone();
+            }
+        }
+    </script>
+</body>
+</html>

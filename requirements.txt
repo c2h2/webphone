@@ -1,0 +1,66 @@
+# WebPhone - Python Dependencies
+# Core Flask dependencies
+Flask==3.0.0
+Flask-SocketIO==5.3.6
+Flask-CORS==4.0.0
+
+# WebSocket and real-time communication
+python-socketio==5.9.0
+python-engineio==4.7.1
+eventlet==0.33.3
+
+# Database
+sqlite3
+
+# Utility libraries
+Werkzeug==3.0.1
+
+# Development and debugging (optional)
+python-dotenv==1.0.0
+
+# Security
+itsdangerous==2.1.2
+
+# Date and time handling
+python-dateutil==2.8.2
+
+# JSON handling (built into Python, listed for completeness)
+# json
+
+# Random and string utilities (built into Python)
+# random
+# string
+
+# Threading support (built into Python)
+# threading
+
+# System and OS utilities (built into Python)
+# os
+# sys
+# time
+
+# HTTP utilities (built into Python)
+# urllib
+
+# Additional dependencies for production deployment
+gunicorn==21.2.0
+
+# Optional: For enhanced logging and monitoring
+# loguru==0.7.2
+
+# Optional: For configuration management
+# pydantic==2.5.0
+# pydantic-settings==2.1.0
+
+# Optional: For testing
+# pytest==7.4.3
+# pytest-flask==1.3.0
+# pytest-socketio==0.7.0
+
+# Optional: For code quality
+# black==23.11.0
+# flake8==6.1.0
+# isort==5.12.0
+
+# Note: Some modules like sqlite3, json, random, string, threading, os, sys, time 
+# are part of Python's standard library and don't need to be installed via pip.
