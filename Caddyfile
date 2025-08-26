@@ -1,8 +1,11 @@
 # WebPhone Caddyfile - Caddy Reverse Proxy Configuration
 # This configuration sets up Caddy as a reverse proxy for the WebPhone application
 
-# Default configuration for development (localhost)
-:80 {
+# HTTPS configuration for development (localhost)
+# Self-signed certificate will be automatically generated
+localhost, 127.0.0.1 {
+    # Enable TLS with self-signed certificate for development
+    tls internal
     # Handle static files directly for better performance
     handle /static/* {
         file_server {
@@ -19,7 +22,7 @@
             header_up Host {http.request.header.host}
             header_up X-Real-IP {http.request.header.x-real-ip}
             header_up X-Forwarded-For {http.request.header.x-forwarded-for}
-            header_up X-Forwarded-Proto {http.request.header.x-forwarded-proto}
+            header_up X-Forwarded-Proto https
         }
     }
     
@@ -29,7 +32,7 @@
             header_up Host {http.request.header.host}
             header_up X-Real-IP {http.request.header.x-real-ip}
             header_up X-Forwarded-For {http.request.header.x-forwarded-for}
-            header_up X-Forwarded-Proto {http.request.header.x-forwarded-proto}
+            header_up X-Forwarded-Proto https
         }
     }
     
@@ -39,7 +42,7 @@
             header_up Host {http.request.header.host}
             header_up X-Real-IP {http.request.header.x-real-ip}
             header_up X-Forwarded-For {http.request.header.x-forwarded-for}
-            header_up X-Forwarded-Proto {http.request.header.x-forwarded-proto}
+            header_up X-Forwarded-Proto https
         }
     }
     
@@ -53,11 +56,11 @@
         X-Frame-Options DENY
         X-XSS-Protection "1; mode=block"
         
-        # HSTS for HTTPS (uncomment when using HTTPS)
-        # Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        # HSTS for HTTPS
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
         
         # Content Security Policy for WebRTC
-        Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; connect-src 'self' ws: wss:; media-src 'self'"
+        Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; connect-src 'self' wss:; media-src 'self'"
     }
     
     # Enable real-time logging for development
@@ -71,6 +74,11 @@
     handle_errors {
         respond "WebPhone is temporarily unavailable. Please try again later." 503
     }
+}
+
+# HTTP to HTTPS redirect
+:80 {
+    redir https://{host}{uri}
 }
 
 # Production configuration example (uncomment and modify as needed)

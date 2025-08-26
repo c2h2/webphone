@@ -1,0 +1,45 @@
+[Unit]
+Description=WebPhone Standalone Client
+Documentation=file:///path/to/phone_client/README.md
+After=network.target network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=30
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/gits/wp/phone_client
+Environment=PATH=/home/ubuntu/gits/wp/phone_client/venv/bin
+Environment=PYTHONPATH=/home/ubuntu/gits/wp/phone_client
+ExecStart=/home/ubuntu/gits/wp/phone_client/venv/bin/python client.py --daemon --server http://localhost:5000
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=10
+TimeoutStartSec=30
+TimeoutStopSec=10
+
+# Security settings
+NoNewPrivileges=true
+PrivateDevices=false
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/home/ubuntu/gits/wp/phone_client
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+
+# Resource limits
+MemoryMax=512M
+CPUQuota=50%
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=webphone-client
+
+[Install]
+WantedBy=multi-user.target
+Alias=webphone.service
